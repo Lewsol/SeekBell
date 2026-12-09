@@ -185,7 +185,7 @@ def get_channel(db, channel_id):
 
 def list_channels(db):
     channels = []
-    secret_fields = {"token", "url", "secret", "password"}
+    secret_fields = {"token", "url", "secret", "password", "headers"}
     for row in db.execute("SELECT * FROM channels ORDER BY id"):
         config = json.loads(row["config"])
         public_config = {k: v for k, v in config.items() if k not in secret_fields}

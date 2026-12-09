@@ -11,7 +11,9 @@ const views = {
   channels: ["通知渠道", "配置接收提醒的位置，并发送测试消息验证连接。"],
   deliveries: ["投递记录", "查看最近 100 条订阅通知及其发送结果。"],
 };
-const kinds = { telegram: "Telegram", wecom: "企业微信", smtp: "SMTP 邮件", feishu: "飞书" };
+const kinds = {
+  telegram: "Telegram", wecom: "企业微信", smtp: "SMTP 邮件", feishu: "飞书", webhook: "自定义 Webhook",
+};
 const deliveryStatus = {
   pending: ["待投递", "neutral"], sending: ["投递中", "neutral"], sent: ["已发送", "green"],
   failed: ["投递失败", "red"], unknown: ["结果未确认", "amber"], cancelled: ["已取消", "neutral"],
@@ -144,7 +146,9 @@ function rulesPage() {
 function channelsPage() {
   const rows = state.channels.map(channel => {
     const target = channel.kind === "telegram" ? channel.config.chat_id
-      : channel.kind === "smtp" ? channel.config.recipient : "Webhook 已配置";
+      : channel.kind === "smtp" ? channel.config.recipient
+      : channel.kind === "webhook" ? `Webhook · ${channel.config.method || "POST"}`
+      : "Webhook 已配置";
     return `<tr><td class="row-title">${esc(channel.name)}</td><td>${chips([kinds[channel.kind]])}</td>
       <td class="muted">${esc(target)}</td><td><div class="actions">
       <button type="button" class="button plain" data-action="test-channel" data-id="${channel.id}">发送测试</button>
@@ -157,7 +161,7 @@ function channelsPage() {
     <button type="button" class="button primary" data-action="new-channel"><span aria-hidden="true">＋</span> 新建渠道</button></div>
     ${rows ? `<div class="table-wrap"><table><thead><tr><th>渠道名称</th><th>类型</th><th>接收位置</th>
       <th class="align-right">操作</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    : emptyState("还没有通知渠道", "添加 Telegram、企业微信、邮件或飞书，供订阅规则选择。", "↗")}
+    : emptyState("还没有通知渠道", "添加 Telegram、企业微信、邮件、飞书或自定义 Webhook，供订阅规则选择。", "↗")}
   </section>`;
 }
 
@@ -244,7 +248,7 @@ function dialog(title, fields, onSubmit) {
   editor.innerHTML = `<form id="editor-form">
     <div class="dialog-top"><h2 id="editor-title">${title}</h2>
       <button type="button" class="button plain close" data-close aria-label="关闭">×</button></div>
-    <div class="dialog-body">${fields}<p class="form-error" role="alert" hidden></p></div>
+    <div class="dialog-body">${fields}<p class="form-error" role="alert" hidden></p><p class="form-ok" role="status" hidden></p></div>
     <div class="dialog-footer"><button type="button" class="button secondary" data-close>取消</button>
       <button type="submit" class="button primary">保存</button></div></form>`;
   editor.querySelectorAll("[data-close]").forEach(button => { button.onclick = () => editor.close(); });
@@ -330,10 +334,11 @@ function channelFields(kind, saved) {
   const cfg = saved?.config ?? {};
   const field = (label, key, attrs = "", value = cfg[key]) =>
     `<label>${label}<input name="${key}" value="${esc(value)}" ${attrs}></label>`;
-  const secret = (label, key, optional = false) => {
+  const secret = (label, key, optional = false, placeholder = "", hint = "") => {
     const exists = saved?.saved_secrets.includes(key);
-    return `${field(label, key, `type="password" autocomplete="off" ${exists ? 'placeholder="留空保留已保存的值"'
-      : optional ? "" : "required"}`, "")}
+    const attr = exists ? 'placeholder="留空保留已保存的值"'
+      : `${optional ? "" : "required"}${placeholder ? ` placeholder="${esc(placeholder)}"` : ""}`;
+    return `<label>${label}<input name="${key}" value="" type="password" autocomplete="off" ${attr}>${hint}</label>
       ${exists && optional ? checkbox(`clear_${key}`, "1", `清除已保存的${label}`, false) : ""}`;
   };
   if (kind === "telegram") {
@@ -341,6 +346,21 @@ function channelFields(kind, saved) {
   }
   if (kind === "wecom") return secret("企业微信群机器人 Webhook", "url");
   if (kind === "feishu") return `${secret("自定义机器人 Webhook", "url")}${secret("签名密钥（可选）", "secret", true)}`;
+  if (kind === "webhook") {
+    const method = (cfg.method || "POST").toUpperCase();
+    const hasHeaders = saved?.saved_secrets.includes("headers");
+    return `<label>请求方式<select name="method">
+        <option value="POST" ${method === "POST" ? "selected" : ""}>POST（JSON 请求体）</option>
+        <option value="GET" ${method === "GET" ? "selected" : ""}>GET（URL 占位符 / 查询参数）</option>
+      </select></label>
+      ${secret("Webhook 地址（HTTPS）", "url", false, "https://example.com/webhook", '<small id="webhook-url-hint"></small>')}
+      <label>自定义请求头（可选）<textarea name="headers" class="code" rows="3" autocomplete="off"
+        placeholder="${hasHeaders ? "留空保留已保存的请求头" : "Authorization: Bearer token&#10;X-API-Key: value"}"></textarea>
+        <small>每行一条，格式为「Header-Name: Value」。保存后按密钥隐藏，留空保留已保存的值。</small></label>
+      ${hasHeaders ? checkbox("clear_headers", "1", "清除已保存的自定义请求头", false) : ""}
+      <label>自定义 JSON 模板（可选）<textarea name="template" class="code" rows="5">${esc(cfg.template)}</textarea>
+        <small id="webhook-template-hint"></small></label>`;
+  }
   return `<div class="form-grid">${field("SMTP 主机", "host", 'required placeholder="smtp.example.com"')}
     ${field("端口", "port", 'type="number" required min="1" max="65535"', cfg.port ?? 465)}</div>
     <label>连接方式<select name="mode">
@@ -353,19 +373,73 @@ function channelFields(kind, saved) {
 }
 
 function channelEditor(channel) {
+  function extract(data) {
+    const { name, kind, ...config } = Object.fromEntries(data);
+    for (const key of ["clear_secret", "clear_password", "clear_headers"]) config[key] = data.has(key);
+    return { name, kind, config };
+  }
   const form = dialog(channel ? "编辑通知渠道" : "新建通知渠道", `
     <label>渠道名称<input name="name" maxlength="80" required value="${esc(channel?.name)}" placeholder="例如 我的 Telegram"></label>
     <label>渠道类型<select name="kind">${Object.entries(kinds).map(([key, label]) =>
       `<option value="${key}" ${key === channel?.kind ? "selected" : ""}>${label}</option>`).join("")}</select></label>
     <div id="channel-fields" class="dynamic-fields"></div>`, data => {
-    const { name, kind, ...config } = Object.fromEntries(data);
-    for (const key of ["clear_secret", "clear_password"]) config[key] = data.has(key);
-    return api(channel ? `/api/channels/${channel.id}` : "/api/channels", { name, kind, config });
+    const payload = extract(data);
+    return api(channel ? `/api/channels/${channel.id}` : "/api/channels", payload);
   });
+  const footer = $(".dialog-footer", form);
+  const testButton = document.createElement("button");
+  testButton.type = "button";
+  testButton.className = "button secondary dialog-left";
+  testButton.textContent = "发送测试";
+  testButton.hidden = true;
+  footer.prepend(testButton);
+
+  const error = $(".form-error", form);
+  const ok = $(".form-ok", form);
+  testButton.onclick = async () => {
+    const { kind, config } = extract(new FormData(form));
+    error.hidden = true;
+    ok.hidden = true;
+    testButton.disabled = true;
+    testButton.textContent = "测试中…";
+    try {
+      const result = await api("/api/channels/test", { channel_id: channel?.id ?? null, kind, config });
+      const method = (config.method || "POST").toUpperCase();
+      ok.textContent = result.status ? `测试成功（${method} · HTTP ${result.status}）` : `测试成功（${method}）`;
+      ok.hidden = false;
+    } catch (err) {
+      error.textContent = err.message || "测试失败，请检查配置";
+      error.hidden = false;
+    } finally {
+      testButton.disabled = false;
+      testButton.textContent = "发送测试";
+    }
+  };
+
   const type = form.elements.kind;
   const fields = $("#channel-fields", form);
   function update() {
+    error.hidden = true;
+    ok.hidden = true;
     fields.innerHTML = channelFields(type.value, channel?.kind === type.value ? channel : undefined);
+    testButton.hidden = type.value !== "webhook";
+    const method = form.elements.method;
+    if (method) {
+      const updateMethodHints = () => {
+        const isGet = method.value === "GET";
+        $("#webhook-url-hint", form).textContent = isGet
+          ? "支持在地址路径或查询参数中直接嵌入 {{title}}、{{text}}、{{url}} 等占位符（自动 URL 编码）。"
+          : "以 POST 发送 JSON 请求体，地址中也支持嵌入 {{title}} 等占位符。";
+        $("#webhook-template-hint", form).textContent = isGet
+          ? "可选：留空且地址无占位符时自动附加默认查询参数；填写合法 JSON 对象可映射为自定义查询参数名。"
+          : "可选：留空发送默认结构化 JSON；填写合法 JSON 对象自定义请求体。可用占位符：{{title}}、{{text}}、{{url}}、{{boards}}、{{rules}}、{{event}}、{{timestamp}}。";
+        form.elements.template.placeholder = isGet
+          ? '留空即可，或填 JSON 映射查询参数，例如：\n{"title": "{{title}}", "msg": "{{text}}"}'
+          : '留空发送默认结构化 JSON，例如：\n{"content": "{{text}}"}';
+      };
+      method.onchange = updateMethodHints;
+      updateMethodHints();
+    }
     const mode = form.elements.mode;
     if (mode) {
       const ports = { tls: "465", starttls: "587", plain: "25" };
@@ -385,8 +459,10 @@ async function submitForm(event, send) {
   event.preventDefault();
   const form = event.currentTarget;
   const error = $(".form-error", form);
+  const ok = $(".form-ok", form);
   const submit = $('button[type="submit"]', form);
   error.hidden = true;
+  if (ok) ok.hidden = true;
   submit.disabled = true;
   try {
     await send(new FormData(form));
@@ -472,8 +548,8 @@ content.onclick = async event => {
   button.disabled = true;
   if (action === "test-channel") button.textContent = "发送中…";
   try {
-    await api(path, {});
-    toast(success);
+    const result = await api(path, {});
+    toast(action === "test-channel" && result.status ? `${success}（HTTP ${result.status}）` : success);
     if (action !== "test-channel") await refresh(true);
   } catch (error) {
     toast(error.message, true);

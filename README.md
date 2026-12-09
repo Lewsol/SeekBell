@@ -38,6 +38,7 @@ docker compose ps
 | 企业微信 | 企业微信群机器人提供的 HTTPS Webhook 地址。 |
 | 邮件 | SMTP 主机、端口、连接方式、发件人与收件人。按邮件服务商要求填写用户名和密码或应用专用密码。 |
 | 飞书 / Lark | 自定义机器人的 HTTPS Webhook。机器人启用了签名校验时填写签名密钥。启用了关键词校验时，可以使用每条消息都包含的「命中规则」。 |
+| 自定义 Webhook | 任意 HTTPS Webhook 地址，可选 `POST`（默认）或 `GET`，返回 `2xx` 视为成功，支持在编辑弹窗中保存前直接测试。可选填自定义 HTTP 请求头（每行 `Header-Name: Value`，按密钥隐藏）和自定义 JSON 对象模板。`POST` 留空模板发送包含 `event`、`title`、`text`、`url`、`boards`、`rule_names`、`timestamp` 的默认 JSON；`GET` 可直接在地址路径/参数中嵌入占位符（自动 URL 编码），或留空由系统附加查询参数/按 JSON 模板映射查询参数。可用占位符：`{{title}}`、`{{text}}`、`{{url}}`、`{{boards}}`、`{{rules}}`、`{{event}}`、`{{timestamp}}`。 |
 
 - 关键词用换行、逗号或两侧带空格的 `+` 分隔。每个关键词都必须出现在标题或 RSS 摘要中，例如标题含 `DMIT` 且摘要含 `Corona`。匹配规则为忽略大小写的子串匹配。
 - 任意屏蔽词出现在标题或摘要中时，该规则跳过该帖子。版块多选按任一匹配，留空匹配全部版块。
