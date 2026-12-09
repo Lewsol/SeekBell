@@ -25,7 +25,7 @@ docker compose ps
 | --- | --- |
 | `SEEKBELL_ADMIN_PASSWORD` | 管理台密码，必填 |
 | `SEEKBELL_HOST_PORT` | 宿主机管理端口，默认 8765 |
-| `SEEKBELL_POLL_SECONDS` | RSS 轮询间隔，默认 60 秒，可设为 30–3600 秒 |
+| `SEEKBELL_POLL_SECONDS` | RSS 轮询间隔，默认 60 秒，可设为 15–3600 秒 |
 | `SEEKBELL_SECURE_COOKIE` | 使用 HTTPS 管理台时设为 `1`，默认 `0` |
 
 ## 配置

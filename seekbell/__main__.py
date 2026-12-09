@@ -30,7 +30,7 @@ def main():
         run_web(path, os.getenv("SEEKBELL_BIND", "127.0.0.1"), setting("SEEKBELL_PORT", 8765, 1, 65535),
                 password, os.getenv("SEEKBELL_SECURE_COOKIE") == "1")
     else:
-        run_worker(path, setting("SEEKBELL_POLL_SECONDS", 60, 30, 3600))
+        run_worker(path, setting("SEEKBELL_POLL_SECONDS", 60, 15, 3600))
 
 
 if __name__ == "__main__":
