@@ -8,6 +8,7 @@ import smtplib
 import socket
 import ssl
 import time
+from datetime import datetime, timedelta, timezone
 from email.errors import HeaderParseError
 from email.headerregistry import Address
 from email.message import EmailMessage
@@ -22,6 +23,7 @@ CHANNEL_LABELS = {
 }
 FORBIDDEN_HEADERS = {"host", "content-length", "transfer-encoding", "connection"}
 TEMPLATE_VAR = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
+BEIJING_TZ = timezone(timedelta(hours=8))
 BOARD_LABELS = {
     "daily": "日常", "tech": "技术", "info": "情报", "review": "测评", "trade": "交易",
     "carpool": "拼车", "dev": "开发", "photo-share": "贴图", "expose": "曝光",
@@ -268,6 +270,9 @@ def webhook_context(message, text_limit):
     board_labels = [BOARD_LABELS.get(name, name) for name in message["boards"]]
     rules = list(message["rule_names"])
     timestamp = int(time.time())
+    utc_dt = datetime.fromtimestamp(timestamp, tz=timezone.utc)
+    time_utc = utc_dt.strftime("%Y-%m-%d %H:%M:%S")
+    time_bj = utc_dt.astimezone(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S")
     context = {
         "event": event,
         "title": title,
@@ -276,6 +281,8 @@ def webhook_context(message, text_limit):
         "boards": board_labels,
         "rule_names": rules,
         "timestamp": timestamp,
+        "time_utc": time_utc,
+        "time_bj": time_bj,
     }
     variables = {
         "event": event,
@@ -285,6 +292,8 @@ def webhook_context(message, text_limit):
         "boards": utf8_limit("、".join(board_labels) or "未标注", 240),
         "rules": utf8_limit("、".join(rules), 1000),
         "timestamp": str(timestamp),
+        "time_utc": time_utc,
+        "time_bj": time_bj,
     }
     return context, variables
 

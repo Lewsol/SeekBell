@@ -431,8 +431,8 @@ function channelEditor(channel) {
           ? "支持在地址路径或查询参数中直接嵌入 {{title}}、{{text}}、{{url}} 等占位符（自动 URL 编码）。"
           : "以 POST 发送 JSON 请求体，地址中也支持嵌入 {{title}} 等占位符。";
         $("#webhook-template-hint", form).textContent = isGet
-          ? "可选：留空且地址无占位符时自动附加默认查询参数；填写合法 JSON 对象可映射为自定义查询参数名。"
-          : "可选：留空发送默认结构化 JSON；填写合法 JSON 对象自定义请求体。可用占位符：{{title}}、{{text}}、{{url}}、{{boards}}、{{rules}}、{{event}}、{{timestamp}}。";
+          ? "可选：留空且地址无占位符时自动附加默认查询参数；填写合法 JSON 对象可映射为自定义查询参数名。可用占位符：{{title}}、{{text}}、{{url}}、{{boards}}、{{rules}}、{{event}}、{{timestamp}}、{{time_utc}}、{{time_bj}}。"
+          : "可选：留空发送默认结构化 JSON；填写合法 JSON 对象自定义请求体。可用占位符：{{title}}、{{text}}、{{url}}、{{boards}}、{{rules}}、{{event}}、{{timestamp}}、{{time_utc}}、{{time_bj}}。";
         form.elements.template.placeholder = isGet
           ? '留空即可，或填 JSON 映射查询参数，例如：\n{"title": "{{title}}", "msg": "{{text}}"}'
           : '留空发送默认结构化 JSON，例如：\n{"content": "{{text}}"}';
