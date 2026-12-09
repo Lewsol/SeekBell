@@ -1,0 +1,5 @@
+**
+!seekbell/
+!seekbell/**
+**/__pycache__/
+**/*.pyc

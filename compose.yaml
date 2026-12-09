@@ -1,0 +1,41 @@
+name: seekbell
+
+x-runtime: &runtime
+  image: seekbell:local
+  init: true
+  restart: unless-stopped
+  read_only: true
+  volumes:
+    - seekbell-data:/data
+
+services:
+  web:
+    <<: *runtime
+    build: .
+    environment:
+      SEEKBELL_ADMIN_PASSWORD: "${SEEKBELL_ADMIN_PASSWORD:?请在 .env 设置管理密码}"
+      SEEKBELL_BIND: 0.0.0.0
+      SEEKBELL_PORT: "8080"
+      SEEKBELL_SECURE_COOKIE: "${SEEKBELL_SECURE_COOKIE:-0}"
+    ports:
+      - "127.0.0.1:${SEEKBELL_HOST_PORT:-8765}:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).close()"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+      start_period: 5s
+
+  worker:
+    <<: *runtime
+    pull_policy: never
+    command: ["python", "-m", "seekbell", "worker"]
+    environment:
+      SEEKBELL_POLL_SECONDS: "${SEEKBELL_POLL_SECONDS:-60}"
+    depends_on:
+      web:
+        condition: service_healthy
+    stop_grace_period: 25s
+
+volumes:
+  seekbell-data:

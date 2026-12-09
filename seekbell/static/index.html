@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>SeekBell · NodeSeek 关键词订阅</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <section id="login" class="login" hidden>
+    <div class="login-card">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"></span><span>SeekBell</span></div>
+      <h1>登录管理台</h1>
+      <p class="muted">输入部署时设置的管理密码。</p>
+      <form id="login-form" method="post" action="/api/login">
+        <label>管理密码 <input name="password" type="password" autocomplete="current-password" required></label>
+        <p class="form-error" role="alert" hidden></p>
+        <button class="button primary" type="submit">登录</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app" class="layout" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="#rules"><span class="brand-icon" aria-hidden="true"></span><span>SeekBell</span></a>
+      <nav aria-label="管理导航">
+        <a href="#rules" data-view="rules"><span class="nav-icon" aria-hidden="true">☷</span> 订阅规则</a>
+        <a href="#account" data-view="account"><span class="nav-icon" aria-hidden="true">@</span> 账号通知</a>
+        <a href="#channels" data-view="channels"><span class="nav-icon" aria-hidden="true">↗</span> 通知渠道</a>
+        <a href="#deliveries" data-view="deliveries"><span class="nav-icon" aria-hidden="true">◷</span> 投递记录</a>
+      </nav>
+      <div class="sidebar-footer"><span class="feed-mark" aria-hidden="true"></span> NodeSeek RSS</div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <span>管理台 <span class="topbar-slash">/</span> <strong id="breadcrumb"></strong></span>
+        <button type="button" id="logout" class="button plain">退出登录</button>
+      </header>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+  <noscript>SeekBell 管理台需要启用 JavaScript。</noscript>
+  <dialog id="editor" aria-labelledby="editor-title"></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
