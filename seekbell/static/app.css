@@ -191,10 +191,12 @@ dialog::backdrop { background: #13242172; }
 .dialog-top { justify-content: space-between; border-bottom: 1px solid var(--line); }
 .dialog-top h2 { font-size: 19px; }
 .dialog-footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.dialog-left { margin-right: auto; }
 .dialog-body, .dynamic-fields, #login-form { display: grid; gap: 15px; }
 form label:not(.option) { display: grid; gap: 6px; font-weight: 650; }
 form :is(input:not([type="checkbox"]), textarea, select) { width: 100%; min-width: 0; min-height: 39px; border: 1px solid #d4e1dc; border-radius: 7px; background: #fff; color: var(--ink); padding: 8px 9px; font-weight: 450; }
 form textarea { resize: vertical; }
+form textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
 form small { color: var(--muted); font-size: 12px; font-weight: 450; line-height: 1.5; }
 fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; }
 legend { padding: 0 4px; font-weight: 650; }
@@ -205,6 +207,7 @@ legend small { margin-left: 5px; }
 .option span { overflow-wrap: anywhere; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .form-error { color: var(--red); overflow-wrap: anywhere; }
+.form-ok { color: var(--primary-dark); overflow-wrap: anywhere; }
 .login { min-height: 100vh; display: grid; place-items: center; padding: 18px; }
 .login-card { width: min(410px, 100%); padding: 33px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 15px 55px #1838310b; }
 .login-card .brand { margin-bottom: 24px; }

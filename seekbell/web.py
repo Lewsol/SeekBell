@@ -28,6 +28,7 @@ STATIC = {
 SESSION_AGE = 12 * 60 * 60
 COOKIE_NAME = "seekbell_session"
 ITEM_PATH = re.compile(r"/api/(rules|channels)/([1-9][0-9]{0,17})(?:/(toggle|delete|test))?")
+TEST_MESSAGE = {"title": "SeekBell 渠道测试", "boards": [], "rule_names": ["手动测试"], "url": ""}
 
 
 def text_field(data, field, limit):
@@ -236,8 +237,8 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/account/pair":
                     self.json_reply(200, {"script": pair(db, data.get("origin"))})
                     return
-                self.change(db, path, data)
-            self.json_reply(200, {"ok": True})
+                result = self.change(db, path, data)
+            self.json_reply(200, result or {"ok": True})
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
         except BridgeAuthError as exc:
@@ -268,6 +269,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/channels":
             self.save_channel(db, data)
             return
+        if path == "/api/channels/test":
+            return self.test_channel_draft(db, data)
         match = ITEM_PATH.fullmatch(path)
         if not match:
             raise LookupError("操作不存在")
@@ -290,14 +293,24 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if action == "test":
                 channel = get_channel(db, item_id)
-                send_notification(channel["kind"], channel["config"], {
-                    "title": "SeekBell 渠道测试", "boards": [], "rule_names": ["手动测试"], "url": "",
-                })
-                return
+                status = send_notification(channel["kind"], channel["config"], TEST_MESSAGE)
+                return {"ok": True, **({"status": status} if type(status) is int else {})}
             if action is None:
                 self.save_channel(db, data, item_id)
                 return
         raise LookupError("操作不存在")
+
+    @staticmethod
+    def test_channel_draft(db, data):
+        kind = data.get("kind")
+        channel_id = data.get("channel_id")
+        if channel_id is not None and (type(channel_id) is not int or not 0 < channel_id < 10**18):
+            raise ValueError("渠道编号无效")
+        prior = get_channel(db, channel_id) if channel_id is not None else None
+        defaults = prior["config"] if prior and kind == prior["kind"] else None
+        config = channel_config(kind, data.get("config"), defaults)
+        status = send_notification(kind, config, TEST_MESSAGE)
+        return {"ok": True, **({"status": status} if type(status) is int else {})}
 
     @staticmethod
     def save_channel(db, data, channel_id=None):
